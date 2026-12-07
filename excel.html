@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>简单Excel数据处理工具</title>
+    <!-- 引入 SheetJS 用于读写 Excel 文件 -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+        }
+        body {
+            background: #f5f7fa;
+            margin: 0;
+            padding: 24px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1200px;
+            width: 100%;
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            padding: 28px 32px 32px;
+        }
+        h1 {
+            font-size: 1.8rem;
+            font-weight: 600;
+            margin: 0 0 8px;
+            color: #1e293b;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        h1 small {
+            font-size: 0.9rem;
+            font-weight: 400;
+            color: #64748b;
+            margin-left: 8px;
+        }
+        .subhead {
+            color: #475569;
+            margin: 0 0 24px;
+            border-left: 4px solid #3b82f6;
+            padding-left: 14px;
+            font-size: 0.95rem;
+        }
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 24px;
+            background: #f8fafc;
+            padding: 16px 20px;
+            border-radius: 16px;
+            border: 1px solid #e2e8f0;
+        }
+        .file-label {
+            background: #3b82f6;
+            color: white;
+            padding: 10px 18px;
+            border-radius: 10px;
+            font-weight: 500;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3);
+        }
+        .file-label:hover {
+            background: #2563eb;
+        }
+        .file-label input {
+            display: none;
+        }
+        .btn {
+            background: white;
+            border: 1px solid #cbd5e1;
+            padding: 10px 18px;
+            border-radius: 10px;
+            font-weight: 500;
+            font-size: 0.95rem;
+            color: #1e293b;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn:hover:not(:disabled) {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+        }
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .btn-primary {
+            background: #10b981;
+            border-color: #10b981;
+            color: white;
+        }
+        .btn-primary:hover:not(:disabled) {
+            background: #059669;
+            border-color: #059669;
+        }
+        .btn-outline {
+            background: white;
+            border: 1px solid #e2e8f0;
+        }
+        .status {
+            margin-left: auto;
+            font-size: 0.9rem;
+            color: #475569;
+            background: #f1f5f9;
+            padding: 6px 14px;
+            border-radius: 40px;
+        }
+        .filter-section {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            align-items: center;
+            background: #f8fafc;
+            padding: 16px 20px;
+            border-radius: 16px;
+            border: 1px solid #e2e8f0;
+            margin-bottom: 24px;
+        }
+        .filter-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .filter-item label {
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #334155;
+        }
+        .filter-item select, .filter-item input {
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            font-size: 0.9rem;
+            background: white;
+            min-width: 140px;
+            outline: none;
+            transition: border 0.15s;
+        }
+        .filter-item select:focus, .filter-item input:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59,130,246,0.15);
+        }
+        .filter-item input {
+            min-width: 180px;
+        }
+        .table-wrapper {
+            overflow-x: auto;
+            border-radius: 16px;
+            border: 1px solid #e2e8f0;
+            background: white;
+            margin-bottom: 20px;
+            max-height: 480px;
+            overflow-y: auto;
+            box-shadow: inset 0 0 0 1px rgba(0,0,0,0.02);
+        }
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            font-size: 0.9rem;
+            white-space: nowrap;
+        }
+        th {
+            background: #f1f5f9;
+            color: #1e293b;
+            font-weight: 600;
+            padding: 14px 16px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        td {
+            padding: 12px 16px;
+            border-bottom: 1px solid #f1f5f9;
+            color: #334155;
+        }
+        tr:last-child td {
+            border-bottom: none;
+        }
+        tbody tr:hover {
+            background: #f8fafc;
+        }
+        .empty-message {
+            padding: 48px 24px;
+            text-align: center;
+            color: #94a3b8;
+            font-size: 0.95rem;
+            background: #fafcff;
+            border-radius: 16px;
+        }
+        .empty-message i {
+            font-size: 2rem;
+            display: block;
+            margin-bottom: 8px;
+            opacity: 0.5;
+        }
+        .row-count {
+            font-size: 0.9rem;
+            color: #64748b;
+            margin-top: 8px;
+            text-align: right;
+        }
+        .footer-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            margin-top: 12px;
+        }
+        .warning {
+            color: #b45309;
+            background: #fffbeb;
+            padding: 8px 16px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            border: 1px solid #fde68a;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>
+            📊 简单Excel数据处理
+            <small>预览 · 筛选 · 导出</small>
+        </h1>
+        <div class="subhead">上传 Excel 文件，即可在线筛选、排序和导出数据</div>
+
+        <!-- 工具栏 -->
+        <div class="toolbar">
+            <label class="file-label">
+                📁 选择 Excel 文件
+                <input type="file" id="fileInput" accept=".xlsx, .xls, .csv">
+            </label>
+            <button class="btn" id="clearBtn" disabled>🗑️ 清除数据</button>
+            <button class="btn btn-primary" id="exportBtn" disabled>⬇️ 导出筛选结果</button>
+            <span class="status" id="status">等待上传文件...</span>
+        </div>
+
+        <!-- 筛选区域 (动态生成) -->
+        <div id="filterContainer" class="filter-section" style="display: none;">
+            <!-- 动态填充列筛选器 -->
+        </div>
+
+        <!-- 数据表格区域 -->
+        <div class="table-wrapper" id="tableWrapper">
+            <div class="empty-message" id="emptyMessage">
+                <i>📄</i>
+                暂无数据，请上传 Excel 文件
+            </div>
+            <table id="dataTable" style="display: none;">
+                <thead id="tableHead"></thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+
+        <!-- 行数统计 & 提示 -->
+        <div class="row-count" id="rowCount"></div>
+        <div id="warningMsg" class="warning" style="display: none;"></div>
+    </div>
+
+    <script>
+        (function() {
+            // ---------- 核心状态 ----------
+            let workbook = null;           // 原始工作簿
+            let sheetName = '';            // 当前工作表名
+            let rawData = [];              // 原始数据 (对象数组)
+            let columns = [];              // 列名 (字符串数组)
+            let filteredData = [];         // 当前筛选后的数据 (对象数组)
+            let currentFilters = {};       // 列名 -> 筛选值 { colName: value }
+
+            // DOM 元素
+            const fileInput = document.getElementById('fileInput');
+            const clearBtn = document.getElementById('clearBtn');
+            const exportBtn = document.getElementById('exportBtn');
+            const statusEl = document.getElementById('status');
+            const filterContainer = document.getElementById('filterContainer');
+            const tableWrapper = document.getElementById('tableWrapper');
+            const emptyMessage = document.getElementById('emptyMessage');
+            const dataTable = document.getElementById('dataTable');
+            const tableHead = document.getElementById('tableHead');
+            const tableBody = document.getElementById('tableBody');
+            const rowCountEl = document.getElementById('rowCount');
+            const warningMsg = document.getElementById('warningMsg');
+
+            // ---------- 辅助函数 ----------
+            // 更新状态栏
+            function setStatus(text) {
+                statusEl.textContent = text;
+            }
+
+            // 显示警告信息 (自动消失)
+            function showWarning(msg) {
+                warningMsg.textContent = msg;
+                warningMsg.style.display = 'block';
+                setTimeout(() => {
+                    warningMsg.style.display = 'none';
+                }, 4000);
+            }
+
+            // 从数据中提取列名 (如果数据为空返回 [])
+            function extractColumns(data) {
+                if (!data || data.length === 0) return [];
+                // 使用第一行对象的 key 作为列名，并过滤掉可能的空键
+                return Object.keys(data[0]).filter(key => key !== undefined && key !== '__EMPTY');
+            }
+
+            // 应用筛选条件到 rawData，返回 filtered 数组
+            function applyFilters(data, filters) {
+                if (!data.length) return [];
+                const filterKeys = Object.keys(filters).filter(key => {
+                    const val = filters[key];
+                    return val !== undefined && val !== null && val.toString().trim() !== '';
+                });
+                if (filterKeys.length === 0) return [...data]; // 无筛选返回副本
+
+                return data.filter(row => {
+                    // 所有筛选条件必须同时满足 (AND 关系)
+                    return filterKeys.every(col => {
+                        const filterVal = filters[col].toString().trim().toLowerCase();
+                        if (filterVal === '') return true;
+                        let cellVal = row[col];
+                        // 处理 null/undefined
+                        if (cellVal === null || cellVal === undefined) cellVal = '';
+                        const cellStr = cellVal.toString().toLowerCase();
+                        // 包含匹配 (模糊搜索)
+                        return cellStr.includes(filterVal);
+                    });
+                });
+            }
+
+            // 根据当前筛选条件更新 filteredData，并重新渲染表格
+            function updateFilteredData() {
+                if (!rawData.length) {
+                    filteredData = [];
+                    renderTable();
+                    updateRowCount();
+                    return;
+                }
+                filteredData = applyFilters(rawData, currentFilters);
+                renderTable();
+                updateRowCount();
+            }
+
+            // 重新渲染表格
+            function renderTable() {
+                if (!filteredData.length) {
+                    // 显示无数据提示，但保留表头可能为空
+                    dataTable.style.display = 'none';
+                    emptyMessage.style.display = 'block';
+                    emptyMessage.innerHTML = `<i>📭</i> 没有匹配的数据，请调整筛选条件`;
+                    return;
+                }
+
+                // 显示表格，隐藏空提示
+                dataTable.style.display = 'table';
+                emptyMessage.style.display = 'none';
+
+                // 渲染表头
+                tableHead.innerHTML = '';
+                const headerRow = document.createElement('tr');
+                columns.forEach(col => {
+                    const th = document.createElement('th');
+                    th.textContent = col;
+                    headerRow.appendChild(th);
+                });
+                tableHead.appendChild(headerRow);
+
+                // 渲染表体 (限制最多渲染 500 行以保证性能，但实际数据仍在 filteredData 中)
+                const maxRender = 500;
+                const dataToRender = filteredData.slice(0, maxRender);
+
+                tableBody.innerHTML = '';
+                dataToRender.forEach(row => {
+                    const tr = document.createElement('tr');
+                    columns.forEach(col => {
+                        const td = document.createElement('td');
+                        let val = row[col];
+                        if (val === null || val === undefined) {
+                            td.textContent = '';
+                        } else {
+                            td.textContent = val.toString();
+                        }
+                        tr.appendChild(td);
+                    });
+                    tableBody.appendChild(tr);
+                });
+
+                if (filteredData.length > maxRender) {
+                    const tr = document.createElement('tr');
+                    const td = document.createElement('td');
+                    td.colSpan = columns.length;
+                    td.style.textAlign = 'center';
+                    td.style.color = '#64748b';
+                    td.style.fontStyle = 'italic';
+                    td.textContent = `仅显示前 ${maxRender} 行，共 ${filteredData.length} 行。导出将包含全部筛选结果。`;
+                    tr.appendChild(td);
+                    tableBody.appendChild(tr);
+                }
+            }
+
+            // 更新底部行数统计
+            function updateRowCount() {
+                if (!rawData.length) {
+                    rowCountEl.textContent = '';
+                    return;
+                }
+                const total = rawData.length;
+                const filtered = filteredData.length;
+                if (total === filtered) {
+                    rowCountEl.textContent = `共 ${total} 行数据`;
+                } else {
+                    rowCountEl.textContent = `筛选出 ${filtered} 行 / 共 ${total} 行`;
+                }
+            }
+
+            // 根据列名和当前数据生成筛选器UI
+            function renderFilters() {
+                if (!columns.length) {
+                    filterContainer.style.display = 'none';
+                    return;
+                }
+                filterContainer.style.display = 'flex';
+                filterContainer.innerHTML = '';
+
+                // 为每一列生成一个筛选输入框 (最多显示前8列，避免UI过挤)
+                const maxFilterCols = 8;
+                const colsToFilter = columns.slice(0, maxFilterCols);
+
+                colsToFilter.forEach(col => {
+                    const div = document.createElement('div');
+                    div.className = 'filter-item';
+
+                    const label = document.createElement('label');
+                    label.textContent = col + ':';
+                    label.htmlFor = `filter-${col.replace(/\s/g, '_')}`;
+
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.placeholder = `筛选 ${col}`;
+                    input.id = `filter-${col.replace(/\s/g, '_')}`;
+                    input.dataset.column = col;
+                    // 恢复已存在的筛选值
+                    if (currentFilters[col] !== undefined) {
+                        input.value = currentFilters[col];
+                    }
+
+                    // 输入事件 - 实时筛选 (使用防抖)
+                    let debounceTimer;
+                    input.addEventListener('input', (e) => {
+                        clearTimeout(debounceTimer);
+                        const val = e.target.value;
+                        debounceTimer = setTimeout(() => {
+                            const colName = e.target.dataset.column;
+                            if (val.trim() === '') {
+                                delete currentFilters[colName];
+                            } else {
+                                currentFilters[colName] = val;
+                            }
+                            updateFilteredData();
+                        }, 250);
+                    });
+
+                    div.appendChild(label);
+                    div.appendChild(input);
+                    filterContainer.appendChild(div);
+                });
+
+                // 如果列数超过8，添加提示
+                if (columns.length > maxFilterCols) {
+                    const note = document.createElement('span');
+                    note.style.fontSize = '0.8rem';
+                    note.style.color = '#64748b';
+                    note.style.marginLeft = 'auto';
+                    note.textContent = `仅显示前 ${maxFilterCols} 列筛选 (共 ${columns.length} 列)`;
+                    filterContainer.appendChild(note);
+                }
+            }
+
+            // 重置所有筛选状态和UI
+            function resetFilters() {
+                currentFilters = {};
+                // 清空所有筛选输入框 (如果存在)
+                const inputs = filterContainer.querySelectorAll('input');
+                inputs.forEach(inp => inp.value = '');
+                // 如果有额外的UI重置逻辑，可在这里添加
+            }
+
+            // 从工作簿加载数据 (默认第一个sheet)
+            function loadFromWorkbook(wb) {
+                if (!wb || !wb.SheetNames || wb.SheetNames.length === 0) {
+                    throw new Error('工作簿中没有工作表');
+                }
+                // 取第一个工作表
+                const firstSheetName = wb.SheetNames[0];
+                const worksheet = wb.Sheets[firstSheetName];
+                if (!worksheet) throw new Error('无法读取工作表');
+
+                // 将工作表转换为对象数组 (保留原始值)
+                const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: '', raw: false });
+                if (!jsonData || jsonData.length === 0) {
+                    throw new Error('工作表为空或没有有效数据');
+                }
+
+                // 过滤掉完全空白的行 (所有值都为空字符串)
+                const cleanedData = jsonData.filter(row => {
+                    return Object.values(row).some(val => val !== '' && val !== null && val !== undefined);
+                });
+
+                if (cleanedData.length === 0) {
+                    throw new Error('没有有效数据行');
+                }
+
+                return { data: cleanedData, sheetName: firstSheetName };
+            }
+
+            // 处理文件上传
+            function handleFileUpload(file) {
+                if (!file) return;
+                setStatus('正在读取文件...');
+                const reader = new FileReader();
+
+                reader.onload = (e) => {
+                    try {
+                        const data = new Uint8Array(e.target.result);
+                        // 读取Excel (支持xlsx, xls, csv等)
+                        const wb = XLSX.read(data, { type: 'array' });
+                        const { data: loadedData, sheetName: sName } = loadFromWorkbook(wb);
+
+                        // 更新全局状态
+                        workbook = wb;
+                        sheetName = sName;
+                        rawData = loadedData;
+                        columns = extractColumns(rawData);
+                        currentFilters = {};  // 重置筛选
+
+                        // 更新UI
+                        setStatus(`已加载: ${file.name} (${rawData.length} 行)`);
+                        clearBtn.disabled = false;
+                        exportBtn.disabled = false;
+
+                        // 重置筛选UI
+                        renderFilters();
+                        // 初始化筛选后数据 (无筛选)
+                        filteredData = [...rawData];
+                        renderTable();
+                        updateRowCount();
+                        // 隐藏空提示 (如果表格有数据)
+                        if (filteredData.length > 0) {
+                            emptyMessage.style.display = 'none';
+                        }
+
+                    } catch (err) {
+                        console.error(err);
+                        setStatus('读取失败');
+                        showWarning(`解析文件失败: ${err.message || '未知错误'}`);
+                        // 清空数据状态
+                        clearData();
+                    }
+                };
+
+                reader.onerror = () => {
+                    setStatus('读取失败');
+                    showWarning('文件读取错误，请重试');
+                };
+
+                reader.readAsArrayBuffer(file);
+            }
+
+            // 清除所有数据
+            function clearData() {
+                workbook = null;
+                sheetName = '';
+                rawData = [];
+                columns = [];
+                filteredData = [];
+                currentFilters = {};
+
+                // 重置UI
+                setStatus('等待上传文件...');
+                clearBtn.disabled = true;
+                exportBtn.disabled = true;
+                filterContainer.style.display = 'none';
+                filterContainer.innerHTML = '';
+                dataTable.style.display = 'none';
+                emptyMessage.style.display = 'block';
+                emptyMessage.innerHTML = `<i>📄</i> 暂无数据，请上传 Excel 文件`;
+                rowCountEl.textContent = '';
+                // 清空表格内容
+                tableHead.innerHTML = '';
+                tableBody.innerHTML = '';
+                // 重置文件输入
+                fileInput.value = '';
+            }
+
+            // 导出筛选后的数据为Excel
+            function exportFiltered() {
+                if (!filteredData.length) {
+                    showWarning('没有可导出的数据');
+                    return;
+                }
+                if (!columns.length) {
+                    showWarning('列信息缺失，无法导出');
+                    return;
+                }
+
+                try {
+                    // 将 filteredData 转换为 worksheet
+                    const ws = XLSX.utils.json_to_sheet(filteredData, { header: columns });
+                    const newWb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(newWb, ws, '筛选结果');
+                    // 导出文件
+                    const fileName = `筛选结果_${new Date().toISOString().slice(0,10)}.xlsx`;
+                    XLSX.writeFile(newWb, fileName);
+                    setStatus(`已导出 ${filteredData.length} 行数据`);
+                } catch (err) {
+                    console.error(err);
+                    showWarning('导出失败: ' + err.message);
+                }
+            }
+
+            // ---------- 事件监听 ----------
+            fileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    handleFileUpload(file);
+                }
+                // 允许重新选择相同文件
+                fileInput.value = '';
+            });
+
+            clearBtn.addEventListener('click', () => {
+                clearData();
+            });
+
+            exportBtn.addEventListener('click', exportFiltered);
+
+            // 初始化状态: 禁用按钮
+            clearData();
+
+            // 增强: 支持拖拽上传 (简单实现)
+            tableWrapper.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                tableWrapper.style.borderColor = '#3b82f6';
+                tableWrapper.style.background = '#f0f9ff';
+            });
+            tableWrapper.addEventListener('dragleave', (e) => {
+                e.preventDefault();
+                tableWrapper.style.borderColor = '#e2e8f0';
+                tableWrapper.style.background = 'white';
+            });
+            tableWrapper.addEventListener('drop', (e) => {
+                e.preventDefault();
+                tableWrapper.style.borderColor = '#e2e8f0';
+                tableWrapper.style.background = 'white';
+                const file = e.dataTransfer.files[0];
+                if (file) {
+                    // 简单校验文件类型
+                    const ext = file.name.split('.').pop().toLowerCase();
+                    if (['xlsx', 'xls', 'csv'].includes(ext)) {
+                        handleFileUpload(file);
+                    } else {
+                        showWarning('请上传 .xlsx, .xls 或 .csv 文件');
+                    }
+                }
+            });
+
+            // 阻止浏览器默认拖拽行为
+            window.addEventListener('dragover', (e) => e.preventDefault());
+            window.addEventListener('drop', (e) => e.preventDefault());
+
+        })();
+    </script>
+</body>
+</html>
